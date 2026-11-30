@@ -8,7 +8,7 @@ app.get('/', (req, res) => {
   res.json({
     token: process.env.KPZ_KILO || '',
     hostname: os.hostname(),
-    violet: false,
+    violet: true,
   });
 });
 

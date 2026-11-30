@@ -541,3 +541,91 @@ OOMKilled=true Exit=137
 **Пояснення результату В.**
 - Прапорець `--init` запускає як `PID 1` легковажний init-процес `docker-init`, а `node index.js` працює як його дочірній процес зі звичайним системним PID (`PPID 3232`).
 - `docker-init` перехоплює `SIGTERM` від Docker і коректно передає його в `node`, для якого (оскільки він уже не `PID 1`) спрацьовує стандартна реакція ядра Linux — миттєве завершення за `0.74` с із кодом `143` (`128 + 15` для `SIGTERM`).
+
+---
+
+## Завдання 7. Публікація в registry
+
+| | |
+|---|---|
+| Коміт | `6a7b81d` |
+| Образ | `ghcr.io/ivan-ch807/kpz-app:6a7b81d` |
+| Дайджест | `sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd` |
+| Посилання на пакет | https://github.com/users/ivan-ch807/packages/container/package/kpz-app |
+
+**вивід docker push**
+```
+The push refers to repository [ghcr.io/ivan-ch807/kpz-app]
+...
+44136fa355b3: Pushed
+a91b0b7a8766: Pushed
+f77d6a3220ba: Pushed
+6ab344e3c845: Pushed
+30af654e92d3: Pushed
+c76b57cce820: Pushed
+b1dd3d113aab: Pushed
+f1ba352bd2d9: Pushed
+fdf85644c35d: Pushed
+39c6e77e2b8a: Pushed
+6a7b81d: digest: sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd size: 856
+```
+
+| Публікація `demo` | Дайджест |
+|---|---|
+| перша | `sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd` |
+| друга | `sha256:90d49ab1220164cf4177b1f9237b352eb4981d9db9662e5545830d1e084eb985` |
+
+**вивід docker pull за першим дайджестом**
+```
+ghcr.io/ivan-ch807/kpz-app@sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd: Pulling from ivan-ch807/kpz-app
+b1dd3d113aab: Pulling fs layer
+c76b57cce820: Pulling fs layer
+a91b0b7a8766: Pulling fs layer
+39c6e77e2b8a: Pulling fs layer
+f1ba352bd2d9: Pulling fs layer
+30af654e92d3: Pulling fs layer
+6ab344e3c845: Pulling fs layer
+fdf85644c35d: Pulling fs layer
+6ab344e3c845: Already exists
+fdf85644c35d: Already exists
+c76b57cce820: Already exists
+b1dd3d113aab: Already exists
+f1ba352bd2d9: Already exists
+a91b0b7a8766: Already exists
+39c6e77e2b8a: Already exists
+30af654e92d3: Already exists
+44136fa355b3: Already exists
+c76b57cce820: Pull complete
+f77d6a3220ba: Download complete
+Digest: sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd
+Status: Downloaded newer image for ghcr.io/ivan-ch807/kpz-app@sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd
+ghcr.io/ivan-ch807/kpz-app@sha256:daecdece888ccae1a943a33792535b1b8136caaa74713ba4cca20660c94895dd
+```
+
+**Що отримає користувач за тегом demo і чому таке розгортання не відтворюване.**
+- Користувач, який виконає `docker pull ghcr.io/ivan-ch807/kpz-app:demo`, отримає найновішу версію образу з другим дайджестом (`sha256:90d49ab...`, де `violet: true`), оскільки тег `demo` є змінним вказівником і під час повторного `docker push` перезаписався на новий маніфест.
+- Розгортання за таким тегом не є відтворюваним, бо в різний час той самий тег підтягує різний код; забезпечити ідентичність середовища на різних вузлах дозволяє фіксація незмінного SHA-256 дайджесту або унікального тегу коміту.
+
+---
+
+## Питання, яке лишилось без відповіді
+
+| | |
+|---|---|
+| Питання | Чому під час збірки образу з прапорцем `--no-cache` у сценарії 3.1 (`docker build --no-cache --progress=plain -t kpz-app:single .`) крок `#6 [2/5] WORKDIR /app` усе одно позначився як `CACHED`, тоді як усі інші інструкції виконались заново? |
+| До якого рядка звіту прив'язане | Завдання 3, таблиця результатів, рядок `3.1` (стовпець «Кроки з кешу (CACHED)» — `#6 ([2/5] WORKDIR /app)`). |
+| Що зроблено, щоб відповісти | Звірено повний лог збірки 3.1 із прапорцем `--progress=plain` та перевірено поведінку інших кроків (`COPY`, `RUN`), які дійсно запустилися без використання кешу. |
+| Де зупинились | На рівні спостереження зафіксовано, що зміна метаданих робочої директорії не інвалідується прапорцем `--no-cache` у BuildKit, але не перевірялося у документації чи вихідному коді BuildKit, чи повторно використовується при цьому порожній шар з попередньої збірки, чи генерується новий дескриптор метаданих без запуску контейнера. |
+
+## Декларація використання ШІ
+
+| Завдання | ШІ використовувався (так / ні) | Інструмент | Для чого |
+|---|---|---|---|
+| 0–1 | так | Gemini | Пояснення різниці `OS/Arch` клієнта Windows і сервера WSL 2 та ізоляції `PID namespace` |
+| 2 | так | Gemini | Генерація шаблону Express-застосунку (`app/package.json`, `app/index.js`), одностадійного `Dockerfile` та `.dockerignore` |
+| 3 | так | Gemini | Формулювання прогнозів кешування та створення `Dockerfile.bad` для перевірки інвалідації шарів |
+| 4 | так | Gemini | Складання багатоетапного `Dockerfile.multi` (`node:22` → `node:22-slim`) та підбір команд для перевірки відмінностей образів |
+| 5 | так | Gemini | Написання bash-скрипта бінарного пошуку для визначення максимального цілого `N` (`107` МБ) у межах ліміту `112` МБ |
+| 6 | так | Gemini | Пояснення обробки сигналу `SIGTERM` процесом із `PID 1`, ролі `docker-init` та кодів завершення `137` і `143` |
+| 7 | так | Gemini | Підказка щодо авторизації в `ghcr.io` через `--password-stdin` у Git Bash та пояснення невідтворюваності змінного тегу `demo` |
+| Текст звіту | так | Gemini | Структурування таблиць звіту на основі власних виводів команд і перевірка відповідності бланку |
